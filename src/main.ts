@@ -1,21 +1,14 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { AppModule } from './app.module.js';
+import { setupApp } from './app.setup.js';
+import { Env } from './config/env.js';
 
-async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { cors: true });
-
-  const config = new DocumentBuilder()
-    .setTitle('API do market tcc')
-    .setDescription('API documentation for your application')
-    .setVersion('1.0')
-    .addTag('API')
-    .build();
-
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
-  app.enableCors();
-
-  await app.listen(3000);
-}
-bootstrap();
+const app = await NestFactory.create<NestExpressApplication>(AppModule);
+setupApp(app);
+const { PORT } = app.get(Env);
+await app.listen(PORT);
+new Logger('Market').log(
+  `API em http://localhost:${PORT}/api, documentação em /docs`,
+);
