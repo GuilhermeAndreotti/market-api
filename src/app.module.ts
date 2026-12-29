@@ -1,26 +1,32 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { dataSourceOptions } from './data-source';
-import { Vehicle } from '@models/vehicles.model';
-import { VehiclesController } from '@controllers/vehicles/vehicles.controller';
-import { VehiclesService } from '@controllers/vehicles/vehicles.service';
-import { MercadoLivreController } from '@controllers/integration/mercadolivre.controller';
-import { MercadoLivre } from '@controllers/integration/mercadolivre.service';
-import { AdminController } from '@controllers/admin/admin.controller';
-import { AdminService } from '@controllers/admin/admin.service';
-import { Admin } from '@models/admin.model';
 import { ScheduleModule } from '@nestjs/schedule';
-import { SendEmailsService } from '@controllers/emails/sendEmails.service';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule } from './config/config.module.js';
+import { dataSourceOptions } from './database/data-source.js';
+import { AdminsModule } from './modules/admins/admins.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
+import { IntegrationModule } from './modules/integration/integration.module.js';
+import { ListingsModule } from './modules/listings/listings.module.js';
+import { QuestionsModule } from './modules/questions/questions.module.js';
+import { UploadsModule } from './modules/uploads/uploads.module.js';
+import { VehiclesModule } from './modules/vehicles/vehicles.module.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule,
     TypeOrmModule.forRoot(dataSourceOptions),
-    TypeOrmModule.forFeature([Vehicle, Admin]),
     ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot([{ limit: 120, ttl: 60_000 }]),
+    AuthModule,
+    AdminsModule,
+    VehiclesModule,
+    ListingsModule,
+    QuestionsModule,
+    IntegrationModule,
+    UploadsModule,
+    DashboardModule,
   ],
-  controllers: [VehiclesController, MercadoLivreController, AdminController],
-  providers: [VehiclesService, MercadoLivre, AdminService, SendEmailsService],
 })
 export class AppModule {}

@@ -1,114 +1,72 @@
+# Market API
 
+API de um sistema para revendas de veículos: controla o estoque e publica os carros no Mercado Livre. Nasceu como meu TCC e foi reescrita na versão 2.0.
 
-## Sobre o projeto
+A interface fica em [market-tcc-app](https://github.com/GuilhermeAndreotti/market-tcc-app).
 
-Esse trabalho representa a API de um protótipo funcional de um sistema web que tem como objetivo intregar-se com API do Mercado Livre para publicar veículos, o escopo escolhido para o projeto. Foi utilizado o framework NESTJS para o desenvolvimento devido a conhecimento posteriores e sua capacidade de separar em módulos cada parte do sistema.
+![Painel do Market, com o valor em estoque, as perguntas sem resposta e os carros há mais tempo no pátio](docs/images/painel.webp)
 
-O Diagrama abaixo demonstra brevemente o funcionamento da API e a comunicação com o Mercado Livre:
+## O que ela faz
 
-<div align="center">
- <img width="367" height="427" alt="image" src="https://github.com/user-attachments/assets/3e56a536-7215-4ac5-abd4-f127b07e1903" />
-</div>
+- **Estoque**: cadastro, busca, fotos, venda e desfazer venda.
+- **Mercado Livre**: conecta a conta por OAuth, publica, atualiza e encerra anúncios, lista e responde perguntas.
+- **Equipe**: um administrador principal cria os acessos e decide quem pode anunciar.
+- **Modo simulado**: o padrão. O fluxo inteiro funciona sem conta e sem nenhuma requisição ao Mercado Livre.
 
-# Integração:
+## Rodar
 
-O MercadoLivreController, possui um @Post() que busca o token de acesso ao Mercado Livre. Esse code é um token provisório que é recebido após o usuário se autenticar com o Mercado Livre. Após a requisição, é devolvido o token de acesso real, utilizado para futuras requisições;
-
-```typescript
-      const response = await axios.post(
-        'https://api.mercadolibre.com/oauth/token',
-        {
-          grant_type: 'authorization_code',
-          client_id: process.env.CLIENT_ID,
-          client_secret: process.env.CLIENT_SECRET,
-          code: code,
-          redirect_uri: process.env.REDIRECT_URI,
-        },
-      );
-
-```
-
-# Publicação:
-
-A publicação é feita em postAVehicleOnMercadoLivre, onde busca o veículo no banco, e adapta os dados para como o Mercado Livre espera.
-
-
-## Instalação
-
-Rode yarn para instalar as dependências, se não tiver o yarn, rode o primeiro comando antes:
+Você precisa de Node 24+, Yarn 1 e Docker.
 
 ```bash
-npm install --global yarn
-```
-
-```bash
-$ yarn
-```
-
-Após isso, é necessário criar um banco de dados no postgres, que foi o banco usado no projeto, e preencher um arquivo .env com base nas variáveis presentes em .env.example.
-
-```env
-#MERCADO LIVRE
-CLIENT_ID=
-CLIENT_SECRET=
-REDIRECT_URI=
-
-#DATABASE
-TYPEORM_HOST=
-TYPEORM_USERNAME=
-TYPEORM_PASSWORD=
-TYPEORM_DATABASE=
-
-#BREVO
-SEND_IN_BLUE_SENDER=
-SEND_IN_BLUE_KEY=
-
-#OUTROS
-FRONT_END_URL=
-```
-
-CLIENT_ID e CLIENT_SECRET são variáveis para a integração com o Mercado Livre. Isso é pego através da central de desenvolvimento do Mercado Livre, enquanto REDIRECT_URI é a url que será redirecionada após a autenticação;
-
-
-TYPEORM_HOST, TYPEORM_USERNAME, TYPEORM_PASSWORD, TYPEORM_DATABASE são para a conexão com o banco, abaixo um exemplo com localhost:
-
-```env
-TYPEORM_HOST=localhost
-TYPEORM_USERNAME=postgres
-TYPEORM_PASSWORD=minha_senha
-TYPEORM_DATABASE=meu_banco
-```
-
-Após a conexão com o banco, execute:
-
-```bash
+yarn
+cp .env.example .env
+sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
+docker compose up -d
 yarn migration:run
+yarn seed          # opcional: 10 veículos de demonstração
+yarn start:dev
 ```
 
-Isso executará as migrations do projeto para criar as tabelas do banco;
+- API: `http://localhost:3000/api`
+- Swagger: `http://localhost:3000/docs`
+- Primeiro acesso: login `master`, senha `master`. O sistema obriga a trocar a senha antes de liberar o resto.
 
-## Rodar o projeto
+Para ver as telas, suba também o [front](https://github.com/GuilhermeAndreotti/market-tcc-app).
 
-```bash
-# development
-$ yarn run start
+## Como o anúncio chega ao Mercado Livre
 
-# watch mode
-$ yarn run start:dev
-
-# production mode
-$ yarn run start:prod
+```mermaid
+sequenceDiagram
+  actor U as Usuário
+  participant W as Front
+  participant A as Market API
+  participant M as Mercado Livre
+  U->>W: Conectar conta
+  W->>A: POST /api/integration/authorize
+  A-->>W: endereço de autorização
+  W->>M: usuário autoriza
+  M-->>W: volta com code e state
+  W->>A: POST /api/integration/connect
+  A->>M: troca o code pelos tokens
+  U->>W: Publicar anúncio
+  W->>A: POST /api/vehicles/:id/listing/publish
+  A->>M: cria o item e a descrição
+  M-->>A: código e link do anúncio
 ```
 
-## Versões utilizadas
+Com `MERCADO_LIVRE_DRIVER=mock`, a parte do Mercado Livre é feita por um cliente em memória. Para usar uma conta real, siga o [roteiro da integração](docs/mercado-livre.md).
 
-Node: v18+
-Nest: 11.0.10
-Postgres: 16.10
+> [!IMPORTANT]
+> A versão 2.0 ainda não foi testada contra a API real do Mercado Livre. O cliente real só foi testado com um servidor local.
 
-## Documentaçôes utilizadas
+## Tecnologias
 
-- https://docs.nestjs.com/
-- https://www.postgresql.org/download/linux/ubuntu/
-- https://developers.mercadolivre.com.br/pt_br/guia-para-produtos
-- https://developers.mercadolivre.com.br/pt_br/publicacao-de-automoveis
+Node 24, NestJS 12, TypeORM, PostgreSQL 18, Vitest e oxlint.
+
+## Documentação
+
+- [Índice](docs/README.md)
+- [Histórico de mudanças](CHANGELOG.md)
+- [Guia para agentes de código](AGENTS.md)
+
+As fotos de demonstração vêm do Wikimedia Commons, com [autores e licenças](seed/CREDITOS.md).
